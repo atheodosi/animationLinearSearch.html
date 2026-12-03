@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Α.Ε.Π.Π. — Animation Σειριακής Αναζήτησης (3.6)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & CUSTOM ANIMATIONS (Classroom Projector Ready)
+       ========================================================================== */
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-color: #cbd5e1;
+      --cell-bg: #ffffff;
+      --cell-border: #1e3a8a;
+      --cell-checked-bg: #e2e8f0;
+      --cell-checked-text: #64748b;
+    }
+
+    body.dark-mode {
+      --bg-page: #090d16;
+      --bg-card: #131c2e;
+      --bg-subtle: #1a253b;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --border-color: #334155;
+      --cell-bg: #1e293b;
+      --cell-border: #60a5fa;
+      --cell-checked-bg: #0f172a;
+      --cell-checked-text: #64748b;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* 3D Glowing Search Sphere */
+    .search-sphere {
+      width: 68px;
+      height: 68px;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 800;
+      position: absolute;
+      top: 10px;
+      left: 0;
+      transform: translateX(-50%);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease, box-shadow 0.35s ease, transform 0.35s ease;
+      z-index: 20;
+      user-select: none;
+    }
+
+    .sphere-searching {
+      background: radial-gradient(circle at 30% 28%, #60a5fa, #1d4ed8 65%, #1e3a8a 100%);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.45), inset 0 -4px 10px rgba(0, 0, 0, 0.35), inset 0 4px 10px rgba(255, 255, 255, 0.45);
+    }
+
+    .sphere-checking {
+      background: radial-gradient(circle at 30% 28%, #fbbf24, #d97706 65%, #92400e 100%);
+      box-shadow: 0 10px 26px rgba(245, 158, 11, 0.55), inset 0 -4px 10px rgba(0, 0, 0, 0.35), inset 0 4px 10px rgba(255, 255, 255, 0.45);
+      transform: translateX(-50%) scale(1.07);
+    }
+
+    .sphere-found {
+      background: radial-gradient(circle at 30% 28%, #34d399, #059669 65%, #064e3b 100%);
+      box-shadow: 0 0 32px rgba(16, 185, 129, 0.85), inset 0 -4px 10px rgba(0, 0, 0, 0.3), inset 0 4px 10px rgba(255, 255, 255, 0.55);
+      animation: sphereCelebrate 0.8s ease infinite alternate;
+    }
+
+    .sphere-not-found {
+      background: radial-gradient(circle at 30% 28%, #f87171, #dc2626 65%, #7f1d1d 100%);
+      box-shadow: 0 10px 24px rgba(239, 68, 68, 0.5), inset 0 -4px 10px rgba(0, 0, 0, 0.35), inset 0 4px 10px rgba(255, 255, 255, 0.4);
+    }
+
+    @keyframes sphereCelebrate {
+      from { transform: translateX(-50%) scale(1.06); }
+      to { transform: translateX(-50%) scale(1.16); }
+    }
+
+    /* Pointer beam under the sphere */
+    .sphere-pointer {
+      width: 0;
+      height: 0;
+      border-left: 9px solid transparent;
+      border-right: 9px solid transparent;
+      border-top: 12px solid currentColor;
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* Array Cell Styling */
+    .array-cell {
+      background-color: var(--cell-bg);
+      border: 2.5px solid var(--cell-border);
+      transition: all 0.3s ease;
+    }
+
+    .array-cell.cell-checking {
+      border-color: #f59e0b;
+      background-color: rgba(245, 158, 11, 0.16);
+      transform: translateY(-4px);
+      box-shadow: 0 8px 18px rgba(245, 158, 11, 0.25);
+    }
+
+    .array-cell.cell-checked {
+      background-color: var(--cell-checked-bg);
+      border-color: #94a3b8;
+      color: var(--cell-checked-text);
+      opacity: 0.78;
+    }
+
+    .array-cell.cell-found {
+      border-color: #10b981;
+      background-color: rgba(16, 185, 129, 0.22);
+      color: #059669;
+      transform: translateY(-6px) scale(1.04);
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.35);
+    }
+
+    body.dark-mode .array-cell.cell-found {
+      color: #34d399;
+    }
+
+    /* Pseudocode line highlighting */
+    .code-line {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border-left: 4px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      white-space: pre;
+    }
+
+    .code-line.active-line {
+      background-color: rgba(56, 189, 248, 0.2);
+      border-left-color: #38bdf8;
+    }
+
+    .code-line.active-found {
+      background-color: rgba(16, 185, 129, 0.24);
+      border-left-color: #10b981;
+    }
+
+    .code-line.active-err {
+      background-color: rgba(245, 158, 11, 0.22);
+      border-left-color: #f59e0b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-5">
+
+  <div class="max-w-6xl w-full mx-auto flex flex-col gap-4">
+
+    <!-- TOP HEADER BAR -->
+    <header style="background-color: var(--bg-card); border-color: var(--border-color);" class="border rounded-2xl px-4 py-3 sm:px-6 sm:py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="bg-gradient-to-r from-blue-800 to-teal-700 text-white text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-lg tracking-wide">
+          Α.Ε.Π.Π. • §3.6
+        </span>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Οπτικοποίηση Σειριακής Αναζήτησης</h1>
+          <p style="color: var(--text-muted);" class="text-xs sm:text-sm font-medium">
+            Πίνακας 10 θέσεων [1..100] &amp; Σφαίρα Αναζήτησης (πιθανότητα 50% ύπαρξης)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <!-- Array Mode Selector -->
+        <div style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-1 flex items-center flex-wrap gap-1 text-xs sm:text-sm font-semibold">
+          <button id="mode-unsorted-unique" type="button" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white transition">
+            Μη ταξινομημένος (Μοναδικά)
+          </button>
+          <button id="mode-unsorted-dup" type="button" style="color: var(--text-muted);" class="px-3 py-1.5 rounded-lg transition hover:text-blue-600">
+            Μη ταξινομημένος (Μη μοναδικά)
+          </button>
+          <button id="mode-sorted" type="button" style="color: var(--text-muted);" class="px-3 py-1.5 rounded-lg transition hover:text-blue-600">
+            Ταξινομημένος (Αύξουσα)
+          </button>
+        </div>
+
+        <!-- Dark/Light Theme Button -->
+        <button id="btn-theme" type="button" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:border-blue-500 transition">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-label">Σκούρο</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN ANIMATION STAGE -->
+    <section style="background-color: var(--bg-card); border-color: var(--border-color);" class="border rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col gap-4">
+
+      <!-- Top Info Banner & Comparison Pill -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <button id="btn-key-hint" type="button" title="Κλικ για εμφάνιση/απόκρυψη υπόδειξης (50%)" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border hover:border-blue-500 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition select-none">
+            Στόχος (<span class="mono text-blue-600 dark:text-blue-400">key</span>): <span id="badge-key" class="mono text-base font-extrabold">--</span>
+          </button>
+          <span id="badge-probability" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 transition">
+            50% πιθανότητα ύπαρξης στον πίνακα
+          </span>
+        </div>
+
+        <!-- Live Comparison Status Badge -->
+        <div id="comparison-banner" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border px-4 py-2 rounded-xl text-sm sm:text-base font-bold flex items-center gap-2">
+          <span id="comparison-text">Πάτησε «Εκκίνηση» ή «Επόμενο Βήμα» για να ξεκινήσει η σάρωση</span>
+        </div>
+      </div>
+
+      <!-- Horizontal Scroll Wrapper for Sphere Track + 10-Element Array -->
+      <div class="w-full overflow-x-auto pb-2">
+        <div id="arena-container" class="min-w-[680px] relative pt-24 pb-3 px-4 select-none">
+
+          <!-- Animated Glowing Sphere -->
+          <div id="search-sphere" class="search-sphere sphere-searching" style="left: 4%;">
+            <span class="text-[10px] uppercase tracking-wider opacity-85 leading-none">key</span>
+            <span id="sphere-value" class="mono text-2xl leading-tight">--</span>
+            <div id="sphere-pointer" class="sphere-pointer text-blue-700"></div>
+          </div>
+
+          <!-- 10-Element Array Grid (Indices 1..10) -->
+          <div id="array-grid" class="grid grid-cols-11 gap-2 sm:gap-2.5 items-end">
+            <!-- Populated dynamically via JavaScript -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Bar -->
+      <div style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-generate" type="button" class="bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+            <span>🎲</span>
+            <span>Νέος Πίνακας &amp; Σφαίρα</span>
+          </button>
+
+          <button id="btn-play" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+            <span id="play-icon">▶</span>
+            <span id="play-label">Εκκίνηση</span>
+          </button>
+
+          <button id="btn-step" type="button" style="background-color: var(--bg-card); border-color: var(--border-color);" class="border hover:border-blue-500 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+            <span>⏭</span>
+            <span>Επόμενο Βήμα</span>
+          </button>
+
+          <button id="btn-reset" type="button" style="background-color: var(--bg-card); border-color: var(--border-color);" class="border hover:border-amber-500 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+            <span>↺</span>
+            <span>Επαναφορά</span>
+          </button>
+        </div>
+
+        <!-- Speed Control -->
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+          <label for="speed-range" style="color: var(--text-muted);">Ταχύτητα:</label>
+          <input id="speed-range" type="range" min="1" max="3" value="2" class="w-24 accent-blue-700 cursor-pointer">
+          <span id="speed-label" class="w-20 text-blue-700 dark:text-blue-400">Κανονική</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM DASHBOARD: PSEUDOCODE (ΓΛΩΣΣΑ) & LIVE VARIABLES -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Left: Pseudocode in ΓΛΩΣΣΑ -->
+      <div style="background-color: #0f172a; border-color: #1e293b;" class="lg:col-span-7 border rounded-2xl p-4 sm:p-5 text-slate-100 shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-teal-400">Αλγόριθμος σε ΓΛΩΣΣΑ (§3.6)</span>
+          <span id="algo-mode-tag" class="text-xs font-semibold text-slate-400">Μη ταξινομημένος (Μοναδικά)</span>
+        </div>
+
+        <div id="pseudocode-container" class="mono text-xs sm:text-sm leading-relaxed overflow-x-auto">
+          <!-- Populated dynamically according to unsorted / sorted mode -->
+        </div>
+      </div>
+
+      <!-- Right: Live Variable Watch & Explanation -->
+      <div style="background-color: var(--bg-card); border-color: var(--border-color);" class="lg:col-span-5 border rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-3">
+            Παρακολούθηση Μεταβλητών (Μνήμη)
+          </h2>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+            <div style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Δείκτης <span class="mono">i</span></div>
+              <div id="var-i" class="mono text-xl font-extrabold mt-0.5">1</div>
+            </div>
+
+            <div style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Στόχος <span class="mono">key</span></div>
+              <div id="var-key" class="mono text-xl font-extrabold text-blue-700 dark:text-blue-400 mt-0.5">--</div>
+            </div>
+
+            <div id="box-done" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Σημαία <span class="mono">Done</span></div>
+              <div id="var-done" class="mono text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">ΨΕΥΔΗΣ</div>
+            </div>
+
+            <div id="box-pos" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Μεταβλητή <span class="mono">Θέση</span></div>
+              <div id="var-pos" class="mono text-xl font-extrabold mt-0.5">0</div>
+            </div>
+
+            <div id="box-found-count" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="hidden border rounded-xl p-3">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Πλήθος <span class="mono">Βρέθηκαν</span></div>
+              <div id="var-found-count" class="mono text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">0</div>
+            </div>
+
+            <div id="box-comps" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border rounded-xl p-3 col-span-2 sm:col-span-1 lg:col-span-2">
+              <div style="color: var(--text-muted);" class="text-xs font-bold">Πλήθος Συγκρίσεων (<span class="mono">Πίνακας[i] = key</span>)</div>
+              <div id="var-comps" class="mono text-xl font-extrabold text-teal-700 dark:text-teal-400 mt-0.5">0</div>
+            </div>
+
+            <!-- Console Print Output Box (Visible in non-unique mode) -->
+            <div id="box-output" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="hidden border-2 border-emerald-500/40 rounded-xl p-3 col-span-2 sm:col-span-3 lg:col-span-2">
+              <div class="flex items-center justify-between">
+                <span style="color: var(--text-muted);" class="text-xs font-bold">🖥️ Οθόνη Εκτύπωσης (<span class="mono">ΕΚΤΥΠΩΣΕ i</span>):</span>
+                <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">Θέσεις εύρεσης</span>
+              </div>
+              <div id="var-output" class="mono text-base sm:text-lg font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">
+                (Καμία εκτύπωση ακόμα)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pedagogical Status Message Box -->
+        <div id="result-box" style="background-color: var(--bg-subtle); border-color: var(--border-color);" class="border-l-4 border-blue-700 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed">
+          <div class="font-extrabold mb-1" id="result-title">Έτοιμο για αναζήτηση</div>
+          <p id="result-desc" style="color: var(--text-muted);">
+            Κάθε νέος πίνακας γεμίζει με 10 τυχαίους αριθμούς από το 1 έως το 100. Η σφαίρα παίρνει τυχαία είτε μια τιμή του πίνακα είτε μια τιμή εκτός πίνακα.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /* ==========================================================================
+       SEQUENTIAL SEARCH ANIMATION CONTROLLER
+       ========================================================================== */
+    const ARRAY_SIZE = 10;
+
+    // Application State
+    let arrayData = [];
+    let targetKey = 0;
+    let keyExistsInArray = false;
+    let searchMode = "UNSORTED_UNIQUE"; // "UNSORTED_UNIQUE" | "UNSORTED_DUP" | "SORTED"
+
+    // Execution State
+    let currentIndex = 1;       // 1..10 (11 when exhausted)
+    let doneFlag = false;       // Done <- ΨΕΥΔΗΣ
+    let foundPosition = 0;      // Θέση <- 0
+    let foundPositions = [];    // Printed positions for UNSORTED_DUP mode
+    let comparisons = 0;
+    let phase = "INIT";         // INIT | CHECKING | STEP_DECIDED | FINISHED
+    let isPlaying = false;
+    let timerId = null;
+
+    // DOM References
+    const arrayGrid = document.getElementById("array-grid");
+    const searchSphere = document.getElementById("search-sphere");
+    const sphereValue = document.getElementById("sphere-value");
+    const spherePointer = document.getElementById("sphere-pointer");
+    const badgeKey = document.getElementById("badge-key");
+    const btnKeyHint = document.getElementById("btn-key-hint");
+    const badgeProbability = document.getElementById("badge-probability");
+    const comparisonBanner = document.getElementById("comparison-banner");
+    const comparisonText = document.getElementById("comparison-text");
+
+    const varI = document.getElementById("var-i");
+    const varKey = document.getElementById("var-key");
+    const boxDone = document.getElementById("box-done");
+    const varDone = document.getElementById("var-done");
+    const boxPos = document.getElementById("box-pos");
+    const varPos = document.getElementById("var-pos");
+    const boxFoundCount = document.getElementById("box-found-count");
+    const varFoundCount = document.getElementById("var-found-count");
+    const boxComps = document.getElementById("box-comps");
+    const varComps = document.getElementById("var-comps");
+    const boxOutput = document.getElementById("box-output");
+    const varOutput = document.getElementById("var-output");
+
+    const resultBox = document.getElementById("result-box");
+    const resultTitle = document.getElementById("result-title");
+    const resultDesc = document.getElementById("result-desc");
+
+    const btnGenerate = document.getElementById("btn-generate");
+    const btnPlay = document.getElementById("btn-play");
+    const playIcon = document.getElementById("play-icon");
+    const playLabel = document.getElementById("play-label");
+    const btnStep = document.getElementById("btn-step");
+    const btnReset = document.getElementById("btn-reset");
+    const speedRange = document.getElementById("speed-range");
+    const speedLabel = document.getElementById("speed-label");
+
+    const modeUnsortedUnique = document.getElementById("mode-unsorted-unique");
+    const modeUnsortedDup = document.getElementById("mode-unsorted-dup");
+    const modeSorted = document.getElementById("mode-sorted");
+    const algoModeTag = document.getElementById("algo-mode-tag");
+    const pseudocodeContainer = document.getElementById("pseudocode-container");
+
+    /* --------------------------------------------------------------------------
+       1. PSEUDOCODE RENDERING (ΓΛΩΣΣΑ)
+       -------------------------------------------------------------------------- */
+    function renderPseudocode() {
+      if (searchMode === "UNSORTED_UNIQUE") {
+        algoModeTag.textContent = "Μη ταξινομημένος (Μοναδικά στοιχεία)";
+        pseudocodeContainer.innerHTML = `
+          <div id="line-init" class="code-line"><span class="text-sky-400 font-bold">Done</span> &lt;- <span class="text-emerald-400 font-bold">ΨΕΥΔΗΣ</span>  |  <span class="text-sky-400 font-bold">i</span> &lt;- 1  |  <span class="text-sky-400 font-bold">Θέση</span> &lt;- 0</div>
+          <div id="line-while" class="code-line"><span class="text-sky-400 font-bold">ΟΣΟ</span> i &lt;= 10 <span class="text-sky-400 font-bold">ΚΑΙ</span> Done = <span class="text-emerald-400 font-bold">ΨΕΥΔΗΣ</span> <span class="text-sky-400 font-bold">ΕΠΑΝΑΛΑΒΕ</span></div>
+          <div id="line-if" class="code-line">   <span class="text-sky-400 font-bold">ΑΝ</span> Πίνακας[i] = key <span class="text-sky-400 font-bold">ΤΟΤΕ</span></div>
+          <div id="line-found" class="code-line">      Θέση &lt;- i  |  Done &lt;- <span class="text-emerald-400 font-bold">ΑΛΗΘΗΣ</span></div>
+          <div id="line-else" class="code-line">   <span class="text-sky-400 font-bold">ΑΛΛΙΩΣ</span></div>
+          <div id="line-inc" class="code-line">      i &lt;- i + 1</div>
+          <div id="line-endif" class="code-line">   <span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΑΝ</span></div>
+          <div id="line-endwhile" class="code-line"><span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span></div>
+        `;
+      } else if (searchMode === "UNSORTED_DUP") {
+        algoModeTag.textContent = "Μη ταξινομημένος (Μη μοναδικά στοιχεία)";
+        pseudocodeContainer.innerHTML = `
+          <div id="line-init" class="code-line"><span class="text-sky-400 font-bold">i</span> &lt;- 1  |  <span class="text-sky-400 font-bold">Βρέθηκαν</span> &lt;- 0</div>
+          <div id="line-while" class="code-line"><span class="text-sky-400 font-bold">ΟΣΟ</span> i &lt;= 10 <span class="text-sky-400 font-bold">ΕΠΑΝΑΛΑΒΕ</span></div>
+          <div id="line-if" class="code-line">   <span class="text-sky-400 font-bold">ΑΝ</span> Πίνακας[i] = key <span class="text-sky-400 font-bold">ΤΟΤΕ</span></div>
+          <div id="line-found" class="code-line">      <span class="text-sky-400 font-bold">ΕΚΤΥΠΩΣΕ</span> i  |  Βρέθηκαν &lt;- Βρέθηκαν + 1</div>
+          <div id="line-endif" class="code-line">   <span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΑΝ</span></div>
+          <div id="line-inc" class="code-line">   i &lt;- i + 1</div>
+          <div id="line-endwhile" class="code-line"><span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span></div>
+          <div id="line-final-check" class="code-line"><span class="text-sky-400 font-bold">ΑΝ</span> Βρέθηκαν = 0 <span class="text-sky-400 font-bold">ΤΟΤΕ</span> <span class="text-sky-400 font-bold">ΕΚΤΥΠΩΣΕ</span> <span class="text-amber-300">"Δεν βρέθηκε"</span> <span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΑΝ</span></div>
+        `;
+      } else {
+        algoModeTag.textContent = "Ταξινομημένος κατά αύξουσα σειρά";
+        pseudocodeContainer.innerHTML = `
+          <div id="line-init" class="code-line"><span class="text-sky-400 font-bold">Done</span> &lt;- <span class="text-emerald-400 font-bold">ΨΕΥΔΗΣ</span>  |  <span class="text-sky-400 font-bold">i</span> &lt;- 1  |  <span class="text-sky-400 font-bold">Θέση</span> &lt;- 0</div>
+          <div id="line-while" class="code-line"><span class="text-sky-400 font-bold">ΟΣΟ</span> i &lt;= 10 <span class="text-sky-400 font-bold">ΚΑΙ</span> Done = <span class="text-emerald-400 font-bold">ΨΕΥΔΗΣ</span> <span class="text-sky-400 font-bold">ΕΠΑΝΑΛΑΒΕ</span></div>
+          <div id="line-if" class="code-line">   <span class="text-sky-400 font-bold">ΑΝ</span> Πίνακας[i] = key <span class="text-sky-400 font-bold">ΤΟΤΕ</span></div>
+          <div id="line-found" class="code-line">      Θέση &lt;- i  |  Done &lt;- <span class="text-emerald-400 font-bold">ΑΛΗΘΗΣ</span></div>
+          <div id="line-else" class="code-line">   <span class="text-sky-400 font-bold">ΑΛΛΙΩΣ_ΑΝ</span> Πίνακας[i] &gt; key <span class="text-sky-400 font-bold">ΤΟΤΕ</span></div>
+          <div id="line-inc" class="code-line">      Done &lt;- <span class="text-emerald-400 font-bold">ΑΛΗΘΗΣ</span>   <span class="text-slate-400">// Σταματά νωρίτερα!</span></div>
+          <div id="line-endif" class="code-line">   <span class="text-sky-400 font-bold">ΑΛΛΙΩΣ</span>  i &lt;- i + 1  |  <span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΑΝ</span></div>
+          <div id="line-endwhile" class="code-line"><span class="text-sky-400 font-bold">ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ</span></div>
+        `;
+      }
+    }
+
+    function highlightCodeLine(lineId, styleClass = "active-line") {
+      document.querySelectorAll(".code-line").forEach(el => {
+        el.classList.remove("active-line", "active-found", "active-err");
+      });
+      if (lineId) {
+        const target = document.getElementById(lineId);
+        if (target) target.classList.add(styleClass);
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       2. GENERATE 10-ELEMENT ARRAY (1..100) & 50/50 TARGET SPHERE
+       -------------------------------------------------------------------------- */
+    function generateNewExample() {
+      stopAutoPlay();
+
+      if (searchMode === "UNSORTED_DUP") {
+        // Generate 6 distinct base values from 1..100, and duplicate two of them (3x and 2x) -> 10 elements total
+        const basePool = new Set();
+        while (basePool.size < 6) {
+          basePool.add(Math.floor(Math.random() * 100) + 1);
+        }
+        const baseArr = Array.from(basePool);
+        const dupTriple = baseArr[0];
+        const dupDouble = baseArr[1];
+        const rawList = [
+          dupTriple, dupTriple, dupTriple,
+          dupDouble, dupDouble,
+          baseArr[2], baseArr[3], baseArr[4], baseArr[5],
+          baseArr[2] // third duplicate pair so students see rich repetitions
+        ];
+
+        // Fisher-Yates shuffle
+        for (let i = rawList.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [rawList[i], rawList[j]] = [rawList[j], rawList[i]];
+        }
+        arrayData = rawList;
+
+        // 50% probability that targetKey is in the array (preferring duplicated values!)
+        keyExistsInArray = Math.random() < 0.5;
+        if (keyExistsInArray) {
+          const dupCandidates = [dupTriple, dupDouble, baseArr[2]];
+          targetKey = dupCandidates[Math.floor(Math.random() * dupCandidates.length)];
+        } else {
+          let candidate;
+          do {
+            candidate = Math.floor(Math.random() * 100) + 1;
+          } while (arrayData.includes(candidate));
+          targetKey = candidate;
+        }
+      } else {
+        // Generate 10 unique random integers from 1 to 100
+        const pool = new Set();
+        while (pool.size < ARRAY_SIZE) {
+          pool.add(Math.floor(Math.random() * 100) + 1);
+        }
+        arrayData = Array.from(pool);
+
+        if (searchMode === "SORTED") {
+          arrayData.sort((a, b) => a - b);
+        }
+
+        // 50% probability that the sphere's number belongs to the array
+        keyExistsInArray = Math.random() < 0.5;
+
+        if (keyExistsInArray) {
+          const randomIdx = Math.floor(Math.random() * ARRAY_SIZE);
+          targetKey = arrayData[randomIdx];
+        } else {
+          let candidate;
+          do {
+            candidate = Math.floor(Math.random() * 100) + 1;
+          } while (arrayData.includes(candidate));
+          targetKey = candidate;
+        }
+      }
+
+      buildArrayCells();
+      resetSearchState();
+    }
+
+    function buildArrayCells() {
+      arrayGrid.innerHTML = "";
+      for (let i = 1; i <= ARRAY_SIZE; i++) {
+        const val = arrayData[i - 1];
+        const cellWrapper = document.createElement("div");
+        cellWrapper.className = "flex flex-col items-center gap-1.5";
+        cellWrapper.innerHTML = `
+          <span class="mono text-xs font-extrabold text-slate-500">[${i}]</span>
+          <div id="cell-${i}" class="array-cell w-full h-16 sm:h-20 rounded-xl flex flex-col items-center justify-center relative shadow-xs">
+            <span class="mono text-lg sm:text-2xl font-extrabold">${val}</span>
+            <span id="cell-badge-${i}" class="text-[11px] font-extrabold h-4 leading-none mt-0.5"></span>
+          </div>
+        `;
+        arrayGrid.appendChild(cellWrapper);
+      }
+
+      // 11th slot: Exit / Out-of-bounds marker (i = 11)
+      const endWrapper = document.createElement("div");
+      endWrapper.className = "flex flex-col items-center gap-1.5";
+      endWrapper.innerHTML = `
+        <span class="mono text-[11px] font-bold text-slate-400">Τέλος</span>
+        <div id="cell-11" class="w-full h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400">
+          <span class="mono text-xs font-bold">i = 11</span>
+          <span class="text-[10px]">Έξοδος</span>
+        </div>
+      `;
+      arrayGrid.appendChild(endWrapper);
+    }
+
+    function positionSphereOverCell(index) {
+      const targetCell = document.getElementById(`cell-${index}`);
+      const arena = document.getElementById("arena-container");
+      if (!targetCell || !arena) return;
+
+      const cellRect = targetCell.getBoundingClientRect();
+      const arenaRect = arena.getBoundingClientRect();
+      const centerX = (cellRect.left - arenaRect.left) + (cellRect.width / 2);
+      searchSphere.style.left = `${centerX}px`;
+    }
+
+    /* --------------------------------------------------------------------------
+       3. RESET & STEP EXECUTION ENGINE
+       -------------------------------------------------------------------------- */
+    function resetSearchState() {
+      stopAutoPlay();
+      currentIndex = 1;
+      doneFlag = false;
+      foundPosition = 0;
+      foundPositions = [];
+      comparisons = 0;
+      phase = "INIT";
+
+      // Toggle variable cards based on mode
+      const isDupMode = searchMode === "UNSORTED_DUP";
+      boxDone.classList.toggle("hidden", isDupMode);
+      boxPos.classList.toggle("hidden", isDupMode);
+      boxFoundCount.classList.toggle("hidden", !isDupMode);
+      boxOutput.classList.toggle("hidden", !isDupMode);
+      boxComps.className = isDupMode
+        ? "border rounded-xl p-3 col-span-1"
+        : "border rounded-xl p-3 col-span-2 sm:col-span-1 lg:col-span-2";
+
+      // Reset cells visual state
+      for (let i = 1; i <= ARRAY_SIZE; i++) {
+        const cell = document.getElementById(`cell-${i}`);
+        const badge = document.getElementById(`cell-badge-${i}`);
+        if (cell) {
+          cell.className = "array-cell w-full h-16 sm:h-20 rounded-xl flex flex-col items-center justify-center relative shadow-xs";
+        }
+        if (badge) {
+          badge.textContent = "";
+          badge.className = "text-[11px] font-extrabold h-4 leading-none mt-0.5";
+        }
+      }
+
+      // Reset sphere visual state
+      sphereValue.textContent = targetKey;
+      badgeKey.textContent = targetKey;
+      badgeProbability.textContent = `50% πιθανότητα (${keyExistsInArray ? "Υπάρχει στον πίνακα" : "Δεν υπάρχει στον πίνακα"})`;
+      searchSphere.className = "search-sphere sphere-searching";
+      spherePointer.className = "sphere-pointer text-blue-700";
+
+      // Position sphere above index [1] after layout paints
+      requestAnimationFrame(() => positionSphereOverCell(1));
+
+      // Update variable dashboard
+      updateVariablesUI();
+      highlightCodeLine("line-init", "active-line");
+
+      comparisonBanner.className = "border px-4 py-2 rounded-xl text-sm sm:text-base font-bold flex items-center gap-2";
+      comparisonText.textContent = `Έτοιμο: Η σφαίρα (key = ${targetKey}) τοποθετήθηκε πάνω από τη θέση [1].`;
+
+      resultBox.className = "border-l-4 border-blue-700 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+      resultTitle.textContent = "Αρχικοποίηση μεταβλητών";
+      resultDesc.textContent = isDupMode
+        ? `i <- 1, Βρέθηκαν <- 0. Ο αλγόριθμος θα σαρώσει υποχρεωτικά και τις 10 θέσεις για να εκτυπώσει όλες τις εμφανίσεις του ${targetKey}.`
+        : `Done <- ΨΕΥΔΗΣ, i <- 1, Θέση <- 0. Πάτησε «Εκκίνηση» για αυτόματη σάρωση ή «Επόμενο Βήμα» για βηματική εκτέλεση.`;
+    }
+
+    function updateVariablesUI() {
+      varI.textContent = currentIndex;
+      varKey.textContent = targetKey;
+      varDone.textContent = doneFlag ? "ΑΛΗΘΗΣ" : "ΨΕΥΔΗΣ";
+      varDone.className = doneFlag
+        ? "mono text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5"
+        : "mono text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-0.5";
+      varPos.textContent = foundPosition;
+      varFoundCount.textContent = foundPositions.length;
+      varComps.textContent = comparisons;
+
+      if (foundPositions.length === 0) {
+        varOutput.textContent = phase === "FINISHED" ? "Δεν βρέθηκε" : "(Καμία εκτύπωση ακόμα)";
+      } else {
+        varOutput.textContent = `Εκτυπώθηκαν: ${foundPositions.join(", ")}`;
+      }
+    }
+
+    function executeSingleStep() {
+      if (phase === "FINISHED") return;
+
+      const isDupMode = searchMode === "UNSORTED_DUP";
+
+      // Step A: Move sphere to currentIndex and perform comparison
+      if (phase === "INIT" || phase === "STEP_DECIDED") {
+        // Check loop termination condition
+        if (currentIndex > ARRAY_SIZE || (!isDupMode && doneFlag)) {
+          if (isDupMode) finishNonUniqueSearch();
+          else finishSearchNotFound();
+          return;
+        }
+
+        positionSphereOverCell(currentIndex);
+        comparisons++;
+        updateVariablesUI();
+
+        const cell = document.getElementById(`cell-${currentIndex}`);
+        const badge = document.getElementById(`cell-badge-${currentIndex}`);
+        const cellVal = arrayData[currentIndex - 1];
+
+        cell.classList.add("cell-checking");
+        searchSphere.className = "search-sphere sphere-checking";
+        spherePointer.className = "sphere-pointer text-amber-600";
+        highlightCodeLine("line-if", "active-line");
+
+        if (cellVal === targetKey) {
+          if (isDupMode) {
+            // NON-UNIQUE MODE: Print index, highlight green, keep scanning all 10 positions!
+            foundPositions.push(currentIndex);
+            phase = "CHECKING";
+
+            cell.classList.remove("cell-checking");
+            cell.classList.add("cell-found");
+            badge.textContent = `✔ Θέση ${currentIndex}`;
+            badge.classList.add("text-emerald-600", "dark:text-emerald-400");
+
+            searchSphere.className = "search-sphere sphere-found";
+            spherePointer.className = "sphere-pointer text-emerald-600";
+
+            updateVariablesUI();
+            highlightCodeLine("line-found", "active-found");
+
+            comparisonBanner.className = "border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+            comparisonText.textContent = `Πίνακας[${currentIndex}] = ${cellVal} == ${targetKey} → ΕΚΤΥΠΩΣΕ ${currentIndex} (Συνεχίζει...)`;
+
+            resultBox.className = "border-l-4 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+            resultTitle.textContent = `Εκτυπώθηκε η θέση ${currentIndex} (Σύνολο: ${foundPositions.length})`;
+            resultDesc.textContent = `Επειδή τα στοιχεία δεν είναι μοναδικά, ο βρόχος ΔΕΝ σταματά: θα ελέγξει και τις υπόλοιπες θέσεις μέχρι το 10.`;
+          } else {
+            // UNIQUE OR SORTED MODE: Stop immediately!
+            foundPosition = currentIndex;
+            doneFlag = true;
+            phase = "FINISHED";
+
+            cell.classList.remove("cell-checking");
+            cell.classList.add("cell-found");
+            badge.textContent = "✔ Βρέθηκε!";
+            badge.classList.add("text-emerald-600", "dark:text-emerald-400");
+
+            searchSphere.className = "search-sphere sphere-found";
+            spherePointer.className = "sphere-pointer text-emerald-600";
+
+            updateVariablesUI();
+            highlightCodeLine("line-found", "active-found");
+
+            comparisonBanner.className = "border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+            comparisonText.textContent = `Πίνακας[${currentIndex}] = ${cellVal} == ${targetKey} → Βρέθηκε στη θέση ${currentIndex}!`;
+
+            resultBox.className = "border-l-4 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+            resultTitle.textContent = `Επιτυχής αναζήτηση σε ${comparisons} ${comparisons === 1 ? "σύγκριση" : "συγκρίσεις"}!`;
+            resultDesc.textContent = `Το στοιχείο ${targetKey} βρέθηκε στη θέση [${foundPosition}]. Η σημαία Done έγινε ΑΛΗΘΗΣ και η αναζήτηση σταματά αμέσως χωρίς περιττούς ελέγχους.`;
+
+            stopAutoPlay();
+          }
+        } else if (searchMode === "SORTED" && cellVal > targetKey) {
+          // EARLY EXIT IN SORTED ARRAY!
+          doneFlag = true;
+          phase = "FINISHED";
+
+          cell.classList.remove("cell-checking");
+          cell.classList.add("cell-checked");
+          badge.textContent = `${cellVal} > ${targetKey}`;
+          badge.classList.add("text-amber-600", "dark:text-amber-400");
+
+          searchSphere.className = "search-sphere sphere-not-found";
+          spherePointer.className = "sphere-pointer text-red-600";
+
+          updateVariablesUI();
+          highlightCodeLine("line-inc", "active-err");
+
+          comparisonBanner.className = "border border-amber-500 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+          comparisonText.textContent = `Πίνακας[${currentIndex}] = ${cellVal} > ${targetKey} → Πρόωρος τερματισμός (Ταξινομημένος)!`;
+
+          resultBox.className = "border-l-4 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+          resultTitle.textContent = `Δεν βρέθηκε (Σταμάτησε νωρίτερα στη θέση [${currentIndex}])`;
+          resultDesc.textContent = `Επειδή ο πίνακας είναι ταξινομημένος κατά αύξουσα σειρά και το ${cellVal} > ${targetKey}, δεν υπάρχει περίπτωση να βρεθεί πιο δεξιά. Γλιτώσαμε ${ARRAY_SIZE - currentIndex} ελέγχους!`;
+
+          stopAutoPlay();
+        } else {
+          // NOT EQUAL -> Prepare to advance i <- i + 1
+          phase = "CHECKING";
+          comparisonBanner.className = "border border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-4 py-2 rounded-xl text-sm sm:text-base font-bold flex items-center gap-2";
+          comparisonText.textContent = `Σύγκριση στη θέση [${currentIndex}]: Πίνακας[${currentIndex}] (${cellVal}) ≠ ${targetKey}`;
+        }
+        return;
+      }
+
+      // Step B: Advance index i <- i + 1 and glide sphere to next cell
+      if (phase === "CHECKING") {
+        const cell = document.getElementById(`cell-${currentIndex}`);
+        const badge = document.getElementById(`cell-badge-${currentIndex}`);
+        const wasMatched = cell && cell.classList.contains("cell-found");
+
+        if (cell && !wasMatched) {
+          cell.classList.remove("cell-checking");
+          cell.classList.add("cell-checked");
+        }
+        if (badge && !wasMatched) {
+          badge.textContent = "✗";
+          badge.classList.add("text-slate-500");
+        }
+
+        currentIndex++;
+        updateVariablesUI();
+        highlightCodeLine(searchMode === "SORTED" ? "line-endif" : "line-inc", "active-err");
+
+        if (currentIndex <= ARRAY_SIZE) {
+          phase = "STEP_DECIDED";
+          searchSphere.className = "search-sphere sphere-searching";
+          spherePointer.className = "sphere-pointer text-blue-700";
+          positionSphereOverCell(currentIndex);
+          comparisonText.textContent = `Αύξηση δείκτη: i <- ${currentIndex}. Μετακίνηση στη θέση [${currentIndex}]...`;
+        } else {
+          if (isDupMode) finishNonUniqueSearch();
+          else finishSearchNotFound();
+        }
+      }
+    }
+
+    function finishNonUniqueSearch() {
+      phase = "FINISHED";
+      currentIndex = 11;
+      updateVariablesUI();
+      positionSphereOverCell(11);
+
+      if (foundPositions.length > 0) {
+        searchSphere.className = "search-sphere sphere-found";
+        spherePointer.className = "sphere-pointer text-emerald-600";
+        highlightCodeLine("line-endwhile", "active-found");
+
+        comparisonBanner.className = "border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+        comparisonText.textContent = `Ολοκληρώθηκε (i = 11): Εκτυπώθηκαν ${foundPositions.length} θέσεις → [${foundPositions.join(", ")}]`;
+
+        resultBox.className = "border-l-4 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+        resultTitle.textContent = `Ολοκλήρωση σάρωσης: Βρέθηκε ${foundPositions.length} ${foundPositions.length === 1 ? "φορά" : "φορές"}`;
+        resultDesc.textContent = `Εξετάστηκαν υποχρεωτικά όλες οι 10 θέσεις του πίνακα (${comparisons} συγκρίσεις) και εκτυπώθηκαν οι θέσεις: ${foundPositions.join(", ")}.`;
+      } else {
+        searchSphere.className = "search-sphere sphere-not-found";
+        spherePointer.className = "sphere-pointer text-red-600";
+        highlightCodeLine("line-final-check", "active-err");
+
+        comparisonBanner.className = "border border-red-400 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+        comparisonText.textContent = `Ολοκληρώθηκε (i = 11): Βρέθηκαν = 0 → Εκτυπώθηκε «Δεν βρέθηκε».`;
+
+        resultBox.className = "border-l-4 border-red-500 bg-red-50/70 dark:bg-red-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+        resultTitle.textContent = `Το στοιχείο ${targetKey} δεν υπάρχει στον πίνακα`;
+        resultDesc.textContent = `Εξετάστηκαν και οι 10 θέσεις του πίνακα (${comparisons} συγκρίσεις). Επειδή Βρέθηκαν = 0, εκτελέστηκε η τελική εκτύπωση «Δεν βρέθηκε».`;
+      }
+
+      stopAutoPlay();
+    }
+
+    function finishSearchNotFound() {
+      phase = "FINISHED";
+      currentIndex = 11;
+      updateVariablesUI();
+      positionSphereOverCell(11);
+
+      searchSphere.className = "search-sphere sphere-not-found";
+      spherePointer.className = "sphere-pointer text-red-600";
+      highlightCodeLine("line-endwhile", "active-err");
+
+      comparisonBanner.className = "border border-red-400 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-300 px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold flex items-center gap-2";
+      comparisonText.textContent = `Τέλος πίνακα (i = 11 > 10): Το ${targetKey} ΔΕΝ βρέθηκε (Θέση = 0).`;
+
+      resultBox.className = "border-l-4 border-red-500 bg-red-50/70 dark:bg-red-950/30 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed";
+      resultTitle.textContent = `Το στοιχείο ${targetKey} δεν υπάρχει στον πίνακα`;
+      resultDesc.textContent = `Εξετάστηκαν και οι ${comparisons} θέσεις του πίνακα. Ο βρόχος τερμάτισε επειδή i > 10, με Done = ΨΕΥΔΗΣ και Θέση = 0.`;
+
+      stopAutoPlay();
+    }
+
+    /* --------------------------------------------------------------------------
+       4. AUTO-PLAY TIMER & SPEED CONTROLS
+       -------------------------------------------------------------------------- */
+    function getStepDelay() {
+      const val = Number(speedRange.value);
+      if (val === 1) return 1150; // Αργά
+      if (val === 3) return 350;  // Γρήγορα
+      return 700;                 // Κανονικά
+    }
+
+    function startAutoPlay() {
+      if (phase === "FINISHED") {
+        resetSearchState();
+      }
+      isPlaying = true;
+      playIcon.textContent = "⏸";
+      playLabel.textContent = "Παύση";
+      btnPlay.classList.replace("bg-emerald-600", "bg-amber-600");
+      btnPlay.classList.replace("hover:bg-emerald-700", "hover:bg-amber-700");
+
+      executeSingleStep();
+      timerId = setInterval(() => {
+        if (phase === "FINISHED") {
+          stopAutoPlay();
+        } else {
+          executeSingleStep();
+        }
+      }, getStepDelay());
+    }
+
+    function stopAutoPlay() {
+      isPlaying = false;
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      playIcon.textContent = "▶";
+      playLabel.textContent = "Εκκίνηση";
+      btnPlay.classList.replace("bg-amber-600", "bg-emerald-600");
+      btnPlay.classList.replace("hover:bg-amber-700", "hover:bg-emerald-700");
+    }
+
+    /* --------------------------------------------------------------------------
+       5. EVENT LISTENERS (Buttons, Mode Toggle, Resize, Theme)
+       -------------------------------------------------------------------------- */
+    btnGenerate.addEventListener("click", generateNewExample);
+
+    btnPlay.addEventListener("click", () => {
+      if (isPlaying) stopAutoPlay();
+      else startAutoPlay();
+    });
+
+    btnStep.addEventListener("click", () => {
+      if (isPlaying) stopAutoPlay();
+      executeSingleStep();
+    });
+
+    btnReset.addEventListener("click", resetSearchState);
+
+    speedRange.addEventListener("input", () => {
+      const val = Number(speedRange.value);
+      speedLabel.textContent = val === 1 ? "Αργή" : val === 3 ? "Γρήγορη" : "Κανονική";
+      if (isPlaying) {
+        stopAutoPlay();
+        startAutoPlay();
+      }
+    });
+
+    function setSearchMode(newMode) {
+      if (searchMode === newMode) return;
+      searchMode = newMode;
+
+      const tabs = [
+        { el: modeUnsortedUnique, mode: "UNSORTED_UNIQUE" },
+        { el: modeUnsortedDup, mode: "UNSORTED_DUP" },
+        { el: modeSorted, mode: "SORTED" }
+      ];
+
+      tabs.forEach(t => {
+        if (t.mode === newMode) {
+          t.el.className = "px-3 py-1.5 rounded-lg bg-blue-700 text-white transition";
+          t.el.style.color = "";
+        } else {
+          t.el.className = "px-3 py-1.5 rounded-lg transition hover:text-blue-600";
+          t.el.style.color = "var(--text-muted)";
+        }
+      });
+
+      renderPseudocode();
+      generateNewExample();
+    }
+
+    modeUnsortedUnique.addEventListener("click", () => setSearchMode("UNSORTED_UNIQUE"));
+    modeUnsortedDup.addEventListener("click", () => setSearchMode("UNSORTED_DUP"));
+    modeSorted.addEventListener("click", () => setSearchMode("SORTED"));
+
+    // Dark / Light Mode Toggle
+    const btnTheme = document.getElementById("btn-theme");
+    const themeIcon = document.getElementById("theme-icon");
+    const themeLabel = document.getElementById("theme-label");
+
+    btnKeyHint.addEventListener("click", () => {
+      badgeProbability.classList.toggle("hidden");
+    });
+
+    btnTheme.addEventListener("click", () => {
+      const isDark = document.body.classList.toggle("dark-mode");
+      themeIcon.textContent = isDark ? "☀️" : "🌙";
+      themeLabel.textContent = isDark ? "Ανοιχτό" : "Σκούρο";
+    });
+
+    // Reposition sphere accurately on window resize
+    window.addEventListener("resize", () => {
+      positionSphereOverCell(Math.min(currentIndex, 11));
+    });
+
+    // Initialize on load
+    renderPseudocode();
+    generateNewExample();
+  </script>
+</body>
+</html>
